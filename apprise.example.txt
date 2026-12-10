@@ -1,0 +1,10 @@
+# Copy to config/apprise.txt (chmod 600) to get phone alerts. Never commit the real file.
+# One destination per line: "<tags>=<Apprise URL>" (https://github.com/caronc/apprise/wiki).
+# Tags: critical (down/failed), warning, info (recoveries), event (new requests, reboots,
+# morning summary; falls back to the warning destinations). A message's own link replaces
+# click=, and during quiet hours everything but critical is sent with priority=low.
+#
+# ntfy example (pick a long random topic, or use your own ntfy server with auth):
+#critical=ntfys://ntfy.sh/<your-random-topic>?priority=high
+#warning,event=ntfys://ntfy.sh/<your-random-topic>?priority=default
+#info=ntfys://ntfy.sh/<your-random-topic>?priority=low

@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+config/
+data/
+apprise.txt
+__pycache__/
+*.pyc
+*.bak*
+shots/

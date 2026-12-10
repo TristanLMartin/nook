@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+config/
+data/
+shots/
+tests/
+tools/
+igpu/
+**/__pycache__

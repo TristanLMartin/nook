@@ -1,0 +1,163 @@
+# nook — what to watch. Copy to config/config.yaml and edit; restart nook after changes.
+#
+# Every block is optional. An integration switches on when its block is present and
+# switches off (card hidden, nothing polled) when you delete or comment it out.
+# Secrets (API keys, passwords, tokens) never go here: they come from .env (NOOK_*).
+#
+# Hostnames below use the reserved .example domain so this file can't reach anything real.
+# Replace them with your own (LAN names, IPs, or Docker service names on nook's network).
+
+greeting_name: friend            # "good morning, friend" (each profile can set its own name)
+nook_url: http://nook.example:8088   # where nook itself is reachable; used as the link in phone alerts
+
+# ---------------------------------------------------------------------------- links
+# nook fetches data from the URLs below, but the links it shows must work wherever you open
+# the page. Both maps are optional.
+#   link_hosts:   rewrite a host in every link (e.g. a LAN name -> its VPN/MagicDNS name)
+#   public_links: "<first label of the (rewritten) host>:<port>" -> a public base URL
+#                 (path, query and #fragment are kept)
+link_hosts:
+  server1.example: server1.tailnet.example
+public_links:
+  server1:8096: https://jellyfin.example.com
+
+# ---------------------------------------------------------------------------- servers
+# One card per host, from Glances (https://github.com/nicolargo/glances, run `glances -w`).
+#   id, glances        required
+#   name, role         card title + subtitle (name defaults to id)
+#   href               where the card links (e.g. the Glances web UI)
+#   nic                network interface for the traffic chart (default: the busiest physical one)
+#   color              lilac | mint | sky | peach | butter | pink (default: rotates)
+#   procs              tools/glances-shim.py on that host: busiest processes, every filesystem,
+#                      CI runners, a CPU fallback (optional)
+#   fs_skip            mount-point globs to leave off the storage card
+#   gpu, gpu_name      the igpu sidecar (Intel iGPU usage), e.g. http://igpu:8089 (optional)
+#   egress             URL returning {tx, rx, tx_pct, limit, usage} for a monthly transfer allowance
+#   ci                 {repos: [owner/repo], order: [runner names]} self-hosted GitHub runners
+#   quiet_alerts       [cpu] to never alert on CPU for this host (e.g. a build box)
+hosts:
+  - id: server1
+    name: server1
+    role: home server
+    glances: http://server1.example:61208
+    procs: http://server1.example:61209
+    href: http://server1.example:61208
+    # gpu: http://igpu:8089
+    # gpu_name: Intel iGPU
+    # fs_skip: ["/srv/pool/*"]      # e.g. pool members that `storage:` below already shows
+  # More servers: add one entry per machine running Glances (each needs its own `id`).
+
+# ---------------------------------------------------------------------------- storage pool
+# A pooled array (mergerfs, snapraid, ...) from small HTTP exporters on the machine that holds it
+# (format in the README). `host` is the server whose storage group (and card) the pool's disks join.
+# storage:
+#   host: server1
+#   name: media pool
+#   disks: http://storage.example:9200/
+#   pool: http://storage.example:9200/storage
+#   health: http://storage.example:9201/    # optional: temps, SMART, real spin state
+#   mounts: {sda: data1, sdb: data2}         # friendly names per device
+
+# ---------------------------------------------------------------------------- apps
+# url  = what nook fetches (API base);  href = what your browser opens (defaults to url).
+# Keys and logins come from .env. Delete an entry to hide its card; uncomment one to add it.
+# The placeholder host names only say which app goes where: use wherever yours actually runs.
+apps:
+  jellyfin:
+    url: http://server1.example:8096
+    me: alex                                 # your Jellyfin user: "recently watched" can hide it
+    hidden_users: []                         # users never shown as viewers (e.g. a monitoring account)
+  jellyseerr: {url: http://server1.example:5055}
+  # qbittorrent: {url: http://downloads.example:8080}   # download client status
+  # sonarr: {url: http://sonarr.example:8989}
+  # radarr: {url: http://radarr.example:7878}
+  # prowlarr: {url: http://prowlarr.example:9696}      # indexer status
+  # gluetun: {url: http://vpn.example:8000}             # VPN status (Gluetun control server; exit IP shown to signed-in users only)
+  # backrest:
+  #   url: http://backrest.example:9898
+  #   ignore_plans: []                       # plan ids to leave off the card and alerts
+  # babybuddy:
+  #   url: http://babybuddy.example:8000
+  #   feed_gap_min: 15                       # feedings closer together than this (minutes) count as one session
+  #   ios_app: false                         # don't open links in the Baby Buddy Companion iOS app
+  #   bridge_container: owlet-babybuddy-bridge   # alert when this sync container is unhealthy
+
+# ---------------------------------------------------------------------------- containers
+# Docker hosts, through tecnativa/docker-socket-proxy (see compose.yaml's `dockerproxy` service, and
+# "Containers on other hosts" in the README for more machines).
+# Every URL here must be a read-only Docker socket proxy, never a raw Docker API: a daemon's own
+# TCP API is full root access to that host. restart: true shows a restart button, which only works if
+# that proxy allows POST .../restart (dockerproxy/haproxy.cfg.template allows that and nothing else).
+docker:
+  hosts:
+    - {name: server1, url: http://dockerproxy:2375, restart: true}   # read-only socket proxy (+ restart)
+  # ui: {name: Portainer, url: http://server1.example:9000}   # "open" link on the card
+
+# ---------------------------------------------------------------------------- uptime
+# Checked every 60 s. Up = any HTTP status below 500, or a TCP connect for tcp://host:port.
+# Optional href: where the row links (default: the checked URL's root).
+# Guests (see profiles below) only get the up/down counts, plus rows marked public: true.
+uptime:
+  Media:
+    - {name: Jellyfin, url: http://server1.example:8096/health, public: true}
+    - {name: Jellyseerr, url: http://server1.example:5055/api/v1/status}
+  # Downloads:
+  #   - {name: qBittorrent, url: http://downloads.example:8080}
+  #   - {name: Sonarr, url: http://sonarr.example:8989/ping}
+  #   - {name: Radarr, url: http://radarr.example:7878/ping}
+
+# ---------------------------------------------------------------------------- home
+# Weather from Open-Meteo (free, no key). unit: celsius | fahrenheit. Each profile can pick its
+# own city in the customize panel. Optional href: where the card links.
+# weather: {name: London, lat: 51.51, lon: -0.13, unit: celsius}
+
+# Show your home's public IP (from api.ipify.org) and push an alert when it changes.
+# public_ip: true
+
+# Tailnet devices from the host's tailscaled (mount its socket, see compose.yaml). Devices
+# listed under servers get an alert when they go offline or their node key nears expiry.
+# tailscale:
+#   socket: /var/run/tailscale/tailscaled.sock
+#   servers: [server1]
+
+# Who's online on a game server, from a small status sidecar (JSON format in the README).
+# game_server:
+#   name: My game
+#   host: server1                 # shown under the title (members only)
+#   url: http://game-status.example:8087
+#   public_players: false         # true = guests see players' names too (default: the online count only)
+
+# ---------------------------------------------------------------------------- alerts
+# Delivery: config/apprise.txt (see apprise.example.txt). Without it alerts show on the page only.
+alerts:
+  quiet_hours: "23:00-06:30"      # everything except critical arrives silently
+  morning_summary: "07:30"        # one summary push a day (local time, set TZ in .env)
+
+# ---------------------------------------------------------------------------- profiles
+# Who is a member: a request is a member only when its Host (and every X-Forwarded-Host /
+# Forwarded host a proxy adds) is listed in member_hosts. Everything else is the shared, read-only
+# "guest": any other host name (DNS rebinding, a reverse proxy that rewrites Host), a malformed Host,
+# and every public host. The guest gets an allowlisted view (uptime counts, weather without the
+# place, the game server's online count, alerts with generic titles, no names) and can't pick, create
+# or edit profiles, fetch links, restart containers or send test alerts.
+#
+# member_hosts: the names (optionally host:port) your own devices open nook by: LAN name, LAN IP,
+#   VPN / MagicDNS name. A name without a port matches any port. Empty = localhost, 127.0.0.1,
+#   [::1] and NOOK_BIND only (with a warning in the log). Don't list a name a reverse proxy uses to
+#   reach nook if that proxy also serves the internet and rewrites Host.
+# public_hosts: names reachable from the internet (subdomains included): always the guest, whatever
+#   cookie or identity header comes with the request, unless public_profiles is true; set that only if
+#   an auth proxy in front of the public host authenticates every request and strips client-sent
+#   Remote-* headers.
+# Entries may be pasted as URLs (https://nook.example.com/): scheme and path are dropped, names are
+# lower-cased and IDNs converted; anything that still isn't a host name stops nook at start-up.
+#
+# Members carrying an SSO identity header (Remote-Email/Remote-User from an auth proxy) get their
+# own profile (per-person preferences: hidden sections, order, city, shortcuts; at most 20 profiles).
+profiles:
+  member_hosts: []                # e.g. [nook.home.arpa, 10.0.0.20, localhost]
+  public_hosts: []                # e.g. [nook.example.com]
+  public_profiles: false          # true = trust profile cookies + identity headers on public hosts
+  guest_media: false              # true = guests also see media titles (Jellyfin, requests, calendars), no names
+  home_emails: []                 # SSO users who should see the "home" profile
+  # new_profile_hidden: ["card:baby", servers, storage, upkeep, uptime, downloads]

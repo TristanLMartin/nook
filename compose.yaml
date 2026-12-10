@@ -1,0 +1,75 @@
+name: nook
+# nook: the dashboard. Optional sidecars (enable with --profile):
+#   docker  read-only Docker API for the containers card (restart only), see `docker:` in config.yaml
+#   igpu    Intel iGPU usage for a host card (`gpu: http://igpu:8089`)
+# e.g.  docker compose --profile docker up -d
+services:
+  nook:
+    build: .
+    image: nook:local
+    container_name: nook
+    user: "1000:1000"
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # NOOK_PORT is both the host port and the port nook listens on inside the container
+      - "${NOOK_BIND:-127.0.0.1}:${NOOK_PORT:-8088}:${NOOK_PORT:-8088}"   # keep it on your LAN / VPN; see "Security" in the README
+    volumes:
+      - ./data:/data              # history, alerts, profiles (small JSON files)
+      - ./config:/config:ro       # config.yaml (+ apprise.txt for phone alerts)
+      # - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock:ro   # tailscale: card
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach services on the Docker host itself (e.g. its Glances)
+    healthcheck:
+      test: [CMD-SHELL, "wget -qO- http://127.0.0.1:$${NOOK_PORT:-8088}/healthz >/dev/null || exit 1"]
+      interval: 1m
+      timeout: 5s
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m
+    mem_limit: 256m
+    logging: {driver: json-file, options: {max-size: "5m", max-file: "2"}}
+    networks: [nook]
+
+  # This host's Docker API for nook: list containers + restart only (no create/exec/delete).
+  dockerproxy:
+    profiles: [docker]
+    image: tecnativa/docker-socket-proxy:v0.4.1
+    container_name: nook-dockerproxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      ALLOW_RESTARTS: 1    # remove (and set restart: false in config.yaml) for a strictly read-only proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./dockerproxy/haproxy.cfg.template:/usr/local/etc/haproxy/haproxy.cfg.template:ro   # only POST = restart
+    mem_limit: 64m
+    logging: {driver: json-file, options: {max-size: "1m", max-file: "2"}}
+    networks: [nook]
+
+  # Intel iGPU usage via intel_gpu_top (Glances can't see Intel iGPUs). Not published; only nook reads it.
+  igpu:
+    profiles: [igpu]
+    build: ./igpu
+    image: nook-igpu:local
+    container_name: nook-igpu
+    restart: unless-stopped
+    devices:
+      - /dev/dri:/dev/dri
+    # intel_gpu_top needs only PERFMON. It stays UID 0 inside the container (root without any other
+    # capability): a non-root user can't use an added capability under no-new-privileges.
+    cap_drop: [ALL]
+    cap_add: [PERFMON]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging: {driver: json-file, options: {max-size: "1m", max-file: "2"}}
+    networks: [nook]
+
+networks:
+  nook: {}
