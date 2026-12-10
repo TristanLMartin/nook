@@ -203,7 +203,10 @@ async def me(request):
 
 
 async def profiles_list(request):
-    members_only(request)
+    """The profile menu's list: members, plus visitors on a public host when the operator opted in
+    with profiles.public_profiles (the same rule as picking a profile)."""
+    if not request.app["profiles"].can_choose(request):
+        members_only(request)
     return web.json_response(request.app["profiles"].listing())
 
 

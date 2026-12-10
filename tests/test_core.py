@@ -409,10 +409,13 @@ class PublicProfilesServerTests(ServerTests):
         self.assertEqual(status, 200)   # opted in: picking a profile on the public host is allowed
 
     async def test_member_endpoints_refuse_guests(self):
+        # opted in: the profile menu on the public host can list profiles (otherwise picking is impossible)
         status, _ = await self.call("GET", "/api/profiles", PUBLIC)
-        self.assertEqual(status, 403)
+        self.assertEqual(status, 200)
         status, _ = await self.call("GET", "/api/profiles", {**PUBLIC, "Cookie": "nook_p=home"})
         self.assertEqual(status, 200)
+        status, _ = await self.call("GET", "/api/jf-users", PUBLIC)
+        self.assertEqual(status, 403)
 
     async def test_events_snapshot_is_redacted_for_guests(self):
         pass   # same code path as the default case
